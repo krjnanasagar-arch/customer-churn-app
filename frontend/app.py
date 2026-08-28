@@ -16,7 +16,7 @@ st.set_page_config(
 # SETTINGS
 # ============================================================
 
-API_URL = "https://customer-churn-app-310z.onrender.com/predict"
+API_URL = "https://customer-churn-app-1-xunu.onrender.com/predict"
 
 # Approximate conversion used only for displaying Indian Rupees.
 # The trained Telco model expects the original dataset's
