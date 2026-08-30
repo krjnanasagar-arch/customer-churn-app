@@ -1,7 +1,5 @@
 import streamlit as st
-import pandas as pd
-import joblib
-import os
+import requests
 
 
 # ============================================================
@@ -17,34 +15,10 @@ st.set_page_config(
 
 
 # ============================================================
-# CONSTANTS
+# FASTAPI URL
 # ============================================================
 
-USD_TO_INR = 84.0
-
-MODEL_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(__file__)),
-    "model",
-    "churn_model.pkl"
-)
-
-
-# ============================================================
-# LOAD MODEL
-# ============================================================
-
-@st.cache_resource
-def load_model():
-    return joblib.load(MODEL_PATH)
-
-
-try:
-    model = load_model()
-except Exception as e:
-    st.error("❌ Unable to load the churn model.")
-    st.error(f"Error: {e}")
-    st.info("Please make sure model/churn_model.pkl exists.")
-    st.stop()
+API_URL = "http://127.0.0.1:8000/predict"
 
 
 # ============================================================
@@ -55,204 +29,78 @@ st.markdown(
     """
     <style>
 
-    /* --------------------------------------------------------
-       MAIN APPLICATION
-    -------------------------------------------------------- */
-
     .stApp {
         background: linear-gradient(
             135deg,
-            #f8fafc 0%,
+            #f5f7ff 0%,
             #eef2ff 100%
         );
     }
-
-    .block-container {
-        max-width: 1200px;
-        padding-top: 2rem;
-        padding-bottom: 3rem;
-    }
-
-
-    /* --------------------------------------------------------
-       TITLES
-    -------------------------------------------------------- */
 
     .main-title {
         text-align: center;
         font-size: 48px;
         font-weight: 800;
-        color: #1e3a8a !important;
-        margin-bottom: 8px;
+        color: #312e81;
+        margin-bottom: 5px;
     }
 
     .subtitle {
         text-align: center;
         font-size: 18px;
-        color: #475569 !important;
+        color: #64748b;
         margin-bottom: 30px;
     }
 
     .section-title {
         font-size: 27px;
         font-weight: 750;
-        color: #1e1b4b !important;
+        color: #1e1b4b;
         margin-top: 15px;
         margin-bottom: 15px;
     }
 
-
-    /* --------------------------------------------------------
-       ALL STREAMLIT METRICS
-    -------------------------------------------------------- */
-
-    div[data-testid="stMetric"] {
-        background: rgba(255, 255, 255, 0.85) !important;
-        border-radius: 16px !important;
-        padding: 18px !important;
-        border: 1px solid #dbeafe !important;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05) !important;
-    }
-
-    div[data-testid="stMetric"] * {
-        color: #1e293b !important;
-    }
-
-    div[data-testid="stMetricLabel"] {
-        color: #475569 !important;
-    }
-
-    div[data-testid="stMetricLabel"] * {
-        color: #475569 !important;
-        font-weight: 600 !important;
-    }
-
-    div[data-testid="stMetricValue"] {
-        color: #1e293b !important;
-    }
-
-    div[data-testid="stMetricValue"] * {
-        color: #1e293b !important;
-        font-weight: 800 !important;
-    }
-
-
-    /* --------------------------------------------------------
-       RESULT BOXES
-    -------------------------------------------------------- */
-
-    .prediction-box {
-        padding: 25px;
-        border-radius: 18px;
+    .result-box {
+        padding: 30px;
+        border-radius: 20px;
         text-align: center;
-        margin: 20px 0;
-        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.06);
+        margin-top: 25px;
+        margin-bottom: 25px;
     }
 
-    .churn-box {
-        background: linear-gradient(
-            135deg,
-            #fff1f2,
-            #ffe4e6
-        );
+    .high-risk {
+        background: #ffe4e6;
         border: 2px solid #fb7185;
     }
 
-    .safe-box {
-        background: linear-gradient(
-            135deg,
-            #ecfdf5,
-            #d1fae5
-        );
-        border: 2px solid #34d399;
+    .low-risk {
+        background: #dcfce7;
+        border: 2px solid #22c55e;
     }
 
-    .prediction-title {
+    .result-title {
         font-size: 30px;
         font-weight: 800;
-        color: #1e293b !important;
     }
 
-    .prob-card {
-        background: white !important;
-        padding: 25px;
-        border-radius: 18px;
-        text-align: center;
-        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.06);
-        border: 1px solid #e2e8f0;
-    }
-
-    .prob-value {
-        font-size: 38px;
+    .probability {
+        font-size: 42px;
         font-weight: 800;
-        color: #1e3a8a !important;
+        margin-top: 10px;
     }
 
-
-    /* --------------------------------------------------------
-       BUSINESS RECOMMENDATION
-    -------------------------------------------------------- */
-
-    .recommendation-box {
-        background: #fefce8 !important;
-        border: 2px solid #fde68a !important;
-        border-radius: 18px;
+    .info-box {
+        background: white;
         padding: 25px;
-        margin-top: 15px;
+        border-radius: 18px;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.06);
+        border: 1px solid #e2e8f0;
+        margin-top: 20px;
     }
-
-    .recommendation-box,
-    .recommendation-box * {
-        color: #334155 !important;
-    }
-
-
-    /* --------------------------------------------------------
-       STREAMLIT ALERTS
-    -------------------------------------------------------- */
-
-    div[data-testid="stAlert"] {
-        color: #1e293b !important;
-    }
-
-    div[data-testid="stAlert"] * {
-        color: #1e293b !important;
-    }
-
-
-    /* --------------------------------------------------------
-       NORMAL TEXT
-    -------------------------------------------------------- */
-
-    p {
-        color: #334155;
-    }
-
-    label {
-        color: #334155 !important;
-    }
-
-
-    /* --------------------------------------------------------
-       BUTTON
-    -------------------------------------------------------- */
-
-    .stButton > button {
-        width: 100%;
-        height: 3.2em;
-        border-radius: 12px;
-        font-size: 18px;
-        font-weight: 700;
-    }
-
-
-    /* --------------------------------------------------------
-       FOOTER
-    -------------------------------------------------------- */
 
     .footer {
         text-align: center;
-        color: #64748b !important;
+        color: #64748b;
         margin-top: 45px;
         padding-top: 20px;
         border-top: 1px solid #cbd5e1;
@@ -265,7 +113,7 @@ st.markdown(
 
 
 # ============================================================
-# HEADER
+# TITLE
 # ============================================================
 
 st.markdown(
@@ -275,7 +123,7 @@ st.markdown(
 
 st.markdown(
     '<div class="subtitle">'
-    'Predict whether a customer is likely to leave your service using Machine Learning'
+    'Predict whether a customer is likely to leave the service using Machine Learning'
     '</div>',
     unsafe_allow_html=True
 )
@@ -292,11 +140,16 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-st.write("Enter the customer's personal and service information.")
+st.write(
+    "Enter the customer's personal and service information."
+)
 
+
+# ============================================================
+# ROW 1
+# ============================================================
 
 col1, col2, col3 = st.columns(3)
-
 
 with col1:
 
@@ -305,79 +158,130 @@ with col1:
         ["Female", "Male"]
     )
 
+with col2:
+
     senior_citizen = st.selectbox(
         "Senior Citizen",
-        ["No", "Yes"]
+        [0, 1],
+        format_func=lambda x: "No" if x == 0 else "Yes"
     )
+
+with col3:
 
     partner = st.selectbox(
         "Partner",
         ["Yes", "No"]
     )
 
+
+# ============================================================
+# ROW 2
+# ============================================================
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+
     dependents = st.selectbox(
         "Dependents",
         ["Yes", "No"]
     )
 
+with col2:
+
     tenure = st.number_input(
         "Tenure (months)",
         min_value=0,
         max_value=100,
-        value=1,
+        value=12,
         step=1
     )
 
-
-with col2:
+with col3:
 
     phone_service = st.selectbox(
         "Phone Service",
         ["Yes", "No"]
     )
 
+
+# ============================================================
+# ROW 3
+# ============================================================
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+
     multiple_lines = st.selectbox(
         "Multiple Lines",
-        ["No", "Yes", "No phone service"]
+        ["Yes", "No", "No phone service"]
     )
+
+with col2:
 
     internet_service = st.selectbox(
         "Internet Service",
         ["DSL", "Fiber optic", "No"]
     )
 
+with col3:
+
     online_security = st.selectbox(
         "Online Security",
-        ["No", "Yes", "No internet service"]
+        ["Yes", "No", "No internet service"]
     )
+
+
+# ============================================================
+# ROW 4
+# ============================================================
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
 
     online_backup = st.selectbox(
         "Online Backup",
-        ["No", "Yes", "No internet service"]
+        ["Yes", "No", "No internet service"]
     )
 
-
-with col3:
+with col2:
 
     device_protection = st.selectbox(
         "Device Protection",
-        ["No", "Yes", "No internet service"]
+        ["Yes", "No", "No internet service"]
     )
+
+with col3:
 
     tech_support = st.selectbox(
         "Tech Support",
-        ["No", "Yes", "No internet service"]
+        ["Yes", "No", "No internet service"]
     )
+
+
+# ============================================================
+# ROW 5
+# ============================================================
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
 
     streaming_tv = st.selectbox(
         "Streaming TV",
-        ["No", "Yes", "No internet service"]
+        ["Yes", "No", "No internet service"]
     )
+
+with col2:
 
     streaming_movies = st.selectbox(
         "Streaming Movies",
-        ["No", "Yes", "No internet service"]
+        ["Yes", "No", "No internet service"]
     )
+
+with col3:
 
     contract = st.selectbox(
         "Contract",
@@ -390,26 +294,19 @@ with col3:
 
 
 # ============================================================
-# BILLING INFORMATION
+# ROW 6
 # ============================================================
 
-st.markdown(
-    '<div class="section-title">💳 Billing Information</div>',
-    unsafe_allow_html=True
-)
+col1, col2, col3 = st.columns(3)
 
-bill_col1, bill_col2, bill_col3 = st.columns(3)
-
-
-with bill_col1:
+with col1:
 
     paperless_billing = st.selectbox(
         "Paperless Billing",
         ["Yes", "No"]
     )
 
-
-with bill_col2:
+with col2:
 
     payment_method = st.selectbox(
         "Payment Method",
@@ -421,39 +318,45 @@ with bill_col2:
         ]
     )
 
+with col3:
 
-with bill_col3:
-
-    monthly_charges_inr = st.number_input(
+    monthly_charges = st.number_input(
         "Monthly Charges (₹)",
         min_value=0.0,
-        max_value=100000.0,
-        value=2500.0,
-        step=100.0
-    )
-
-    total_charges_inr = st.number_input(
-        "Total Charges (₹)",
-        min_value=0.0,
-        max_value=1000000.0,
+        max_value=10000.0,
         value=2500.0,
         step=100.0
     )
 
 
-# Convert INR to USD for the original Telco model
-monthly_charges_usd = monthly_charges_inr / USD_TO_INR
-total_charges_usd = total_charges_inr / USD_TO_INR
-
-
 # ============================================================
-# PREDICTION BUTTON
+# TOTAL CHARGES
 # ============================================================
+
+total_charges = st.number_input(
+    "Total Charges (₹)",
+    min_value=0.0,
+    max_value=1000000.0,
+    value=2500.0,
+    step=500.0
+)
+
 
 st.divider()
 
+
+# ============================================================
+# PREDICT BUTTON
+# ============================================================
+
+st.markdown(
+    '<div class="section-title">🤖 Churn Prediction</div>',
+    unsafe_allow_html=True
+)
+
 predict_button = st.button(
     "🔮 Predict Customer Churn",
+    use_container_width=True,
     type="primary"
 )
 
@@ -464,152 +367,150 @@ predict_button = st.button(
 
 if predict_button:
 
+    # --------------------------------------------------------
+    # Prepare data for FastAPI
+    # --------------------------------------------------------
+
+    customer_payload = {
+
+        "gender": gender,
+
+        "senior_citizen": senior_citizen,
+
+        "partner": partner,
+
+        "dependents": dependents,
+
+        "tenure": tenure,
+
+        "phone_service": phone_service,
+
+        "multiple_lines": multiple_lines,
+
+        "internet_service": internet_service,
+
+        "online_security": online_security,
+
+        "online_backup": online_backup,
+
+        "device_protection": device_protection,
+
+        "tech_support": tech_support,
+
+        "streaming_tv": streaming_tv,
+
+        "streaming_movies": streaming_movies,
+
+        "contract": contract,
+
+        "paperless_billing": paperless_billing,
+
+        "payment_method": payment_method,
+
+        "monthly_charges": monthly_charges,
+
+        "total_charges": total_charges
+
+    }
+
+
+    # --------------------------------------------------------
+    # Call FastAPI
+    # --------------------------------------------------------
+
     try:
 
-        # ----------------------------------------------------
-        # CREATE INPUT DATAFRAME
-        # ----------------------------------------------------
+        with st.spinner("Analyzing customer information..."):
 
-        customer_data = pd.DataFrame(
-            {
-                "gender": [gender],
-                "SeniorCitizen": [
-                    1 if senior_citizen == "Yes" else 0
-                ],
-                "Partner": [partner],
-                "Dependents": [dependents],
-                "tenure": [tenure],
-                "PhoneService": [phone_service],
-                "MultipleLines": [multiple_lines],
-                "InternetService": [internet_service],
-                "OnlineSecurity": [online_security],
-                "OnlineBackup": [online_backup],
-                "DeviceProtection": [device_protection],
-                "TechSupport": [tech_support],
-                "StreamingTV": [streaming_tv],
-                "StreamingMovies": [streaming_movies],
-                "Contract": [contract],
-                "PaperlessBilling": [paperless_billing],
-                "PaymentMethod": [payment_method],
-                "MonthlyCharges": [monthly_charges_usd],
-                "TotalCharges": [total_charges_usd]
-            }
-        )
+            response = requests.post(
+                API_URL,
+                json=customer_payload,
+                timeout=30
+            )
 
 
         # ----------------------------------------------------
-        # PREDICT
+        # Check response
         # ----------------------------------------------------
 
-        prediction = model.predict(customer_data)
+        response.raise_for_status()
 
-        prediction_value = int(prediction[0])
-
-
-        # ----------------------------------------------------
-        # PROBABILITY
-        # ----------------------------------------------------
-
-        if hasattr(model, "predict_proba"):
-
-            probabilities = model.predict_proba(customer_data)[0]
-
-            if len(probabilities) >= 2:
-                no_churn_probability = float(probabilities[0])
-                churn_probability = float(probabilities[1])
-            else:
-                churn_probability = float(probabilities[0])
-                no_churn_probability = 1 - churn_probability
-
-        else:
-
-            churn_probability = float(prediction_value)
-            no_churn_probability = 1 - churn_probability
+        result = response.json()
 
 
         # ----------------------------------------------------
-        # DISPLAY RESULT
+        # Get result
         # ----------------------------------------------------
 
-        if prediction_value == 1:
+        prediction = result["prediction"]
+
+        churn_probability = result[
+            "churn_probability_percentage"
+        ]
+
+        no_churn_probability = result[
+            "no_churn_probability_percentage"
+        ]
+
+
+        # ====================================================
+        # HIGH RISK
+        # ====================================================
+
+        if prediction == 1:
 
             st.markdown(
                 f"""
-                <div class="prediction-box churn-box">
-                    <div class="prediction-title">
+                <div class="result-box high-risk">
+
+                    <div class="result-title">
                         🔴 HIGH RISK
                     </div>
-                    <h3 style="color:#dc2626 !important;">
-                        Churn probability is
-                        {churn_probability * 100:.2f}%
-                    </h3>
-                    <p style="color:#475569 !important;">
+
+                    <div class="probability">
+                        {churn_probability:.2f}%
+                    </div>
+
+                    <p>
+                        Churn Probability
+                    </p>
+
+                    <p>
                         This customer is likely to leave the service.
                     </p>
+
                 </div>
                 """,
                 unsafe_allow_html=True
             )
+
+
+        # ====================================================
+        # LOW RISK
+        # ====================================================
 
         else:
 
             st.markdown(
                 f"""
-                <div class="prediction-box safe-box">
-                    <div class="prediction-title">
+                <div class="result-box low-risk">
+
+                    <div class="result-title">
                         🟢 LOW RISK
                     </div>
-                    <h3 style="color:#059669 !important;">
-                        Churn probability is
-                        {churn_probability * 100:.2f}%
-                    </h3>
-                    <p style="color:#475569 !important;">
-                        This customer is likely to remain with the service.
-                    </p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
 
+                    <div class="probability">
+                        {no_churn_probability:.2f}%
+                    </div>
 
-        # ====================================================
-        # PROBABILITY CARDS
-        # ====================================================
-
-        st.markdown(
-            '<div class="section-title">📈 Prediction Probability</div>',
-            unsafe_allow_html=True
-        )
-
-        p1, p2 = st.columns(2)
-
-        with p1:
-
-            st.markdown(
-                f"""
-                <div class="prob-card">
-                    <p style="color:#475569 !important;">
+                    <p>
                         Probability of Staying
                     </p>
-                    <div class="prob-value">
-                        {no_churn_probability * 100:.2f}%
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
 
-        with p2:
-
-            st.markdown(
-                f"""
-                <div class="prob-card">
-                    <p style="color:#475569 !important;">
-                        Probability of Churning
+                    <p>
+                        This customer is likely to remain with the service.
                     </p>
-                    <div class="prob-value">
-                        {churn_probability * 100:.2f}%
-                    </div>
+
                 </div>
                 """,
                 unsafe_allow_html=True
@@ -625,10 +526,11 @@ if predict_button:
             unsafe_allow_html=True
         )
 
-        s1, s2, s3 = st.columns(3)
+
+        col1, col2, col3 = st.columns(3)
 
 
-        with s1:
+        with col1:
 
             st.metric(
                 "Gender",
@@ -646,16 +548,16 @@ if predict_button:
             )
 
 
-        with s2:
+        with col2:
 
             st.metric(
                 "Monthly Charges",
-                f"₹{monthly_charges_inr:,.2f}"
+                f"₹{monthly_charges:,.2f}"
             )
 
             st.metric(
                 "Total Charges",
-                f"₹{total_charges_inr:,.2f}"
+                f"₹{total_charges:,.2f}"
             )
 
             st.metric(
@@ -664,7 +566,7 @@ if predict_button:
             )
 
 
-        with s3:
+        with col3:
 
             st.metric(
                 "Payment Method",
@@ -687,76 +589,87 @@ if predict_button:
         # ====================================================
 
         st.markdown(
-            '<div class="section-title">💡 Business Recommendation</div>',
+            '<div class="section-title">'
+            '💡 Business Recommendation'
+            '</div>',
             unsafe_allow_html=True
         )
 
 
-        if churn_probability >= 0.70:
+        if prediction == 1:
 
-            recommendation = """
-            <div class="recommendation-box">
-                <strong>Recommended actions:</strong>
+            st.warning(
+                """
+                Recommended actions:
 
-                <ul>
-                    <li>Offer a personalized discount</li>
-                    <li>Provide loyalty benefits</li>
-                    <li>Contact the customer proactively</li>
-                    <li>Offer a better contract plan</li>
-                    <li>Provide additional customer support</li>
-                </ul>
-            </div>
-            """
+                • Offer a personalized discount
 
-        elif churn_probability >= 0.40:
+                • Provide loyalty benefits
 
-            recommendation = """
-            <div class="recommendation-box">
-                <strong>Recommended actions:</strong>
+                • Contact the customer proactively
 
-                <ul>
-                    <li>Monitor the customer closely</li>
-                    <li>Send personalized offers</li>
-                    <li>Improve customer support</li>
-                    <li>Encourage longer-term contracts</li>
-                </ul>
-            </div>
-            """
+                • Consider a better contract plan
+
+                • Provide additional service support
+                """
+            )
 
         else:
 
-            recommendation = """
-            <div class="recommendation-box">
-                <strong>Recommended actions:</strong>
+            st.success(
+                """
+                Recommended actions:
 
-                <ul>
-                    <li>Continue providing good service</li>
-                    <li>Consider loyalty rewards</li>
-                    <li>Encourage continued subscription</li>
-                </ul>
-            </div>
-            """
+                • Continue providing good service
+
+                • Maintain customer engagement
+
+                • Offer loyalty rewards
+
+                • Recommend suitable additional services
+                """
+            )
 
 
-        st.markdown(
-            recommendation,
-            unsafe_allow_html=True
+    # ========================================================
+    # CONNECTION ERROR
+    # ========================================================
+
+    except requests.exceptions.ConnectionError:
+
+        st.error(
+            "❌ Could not connect to the FastAPI backend."
+        )
+
+        st.info(
+            "Please make sure FastAPI is running at "
+            "http://127.0.0.1:8000"
         )
 
 
     # ========================================================
-    # ERROR HANDLING
+    # OTHER ERROR
     # ========================================================
+
+    except requests.exceptions.RequestException as e:
+
+        st.error(
+            "❌ Request failed."
+        )
+
+        st.error(
+            str(e)
+        )
+
 
     except Exception as e:
 
-        st.error("❌ Prediction failed.")
+        st.error(
+            "❌ Prediction failed."
+        )
 
-        st.error(str(e))
-
-        st.info(
-            "Please make sure churn_model.pkl is present in the "
-            "model folder and matches the training data."
+        st.error(
+            str(e)
         )
 
 
@@ -767,7 +680,7 @@ if predict_button:
 st.markdown(
     """
     <div class="footer">
-        AI Customer Churn Predictor • Machine Learning Project
+        AI Customer Churn Predictor • Machine Learning Deployment
     </div>
     """,
     unsafe_allow_html=True
